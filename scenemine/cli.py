@@ -23,6 +23,14 @@ def cmd_mine(args) -> int:
     return 0
 
 
+def cmd_ingest_real(args) -> int:
+    from scenemine.real_data import write_real_parquet
+
+    ann, can = write_real_parquet(args.dataroot, args.annotations, args.canbus, args.version, args.can_message)
+    print(f"ingested {ann} annotation rows and {can} CAN rows")
+    return 0
+
+
 def cmd_import(args) -> int:
     """Load mined candidates (parquet) into the triage store, optionally with CLIP/VLM verdicts."""
     import pandas as pd
@@ -79,6 +87,14 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--canbus", required=True)
     m.add_argument("--out", required=True)
     m.set_defaults(fn=cmd_mine)
+
+    r = sub.add_parser("ingest-real", help="official nuScenes + CAN-bus JSON -> canonical parquet")
+    r.add_argument("--dataroot", required=True)
+    r.add_argument("--version", default="v1.0-trainval")
+    r.add_argument("--can-message", default="pose")
+    r.add_argument("--annotations", required=True)
+    r.add_argument("--canbus", required=True)
+    r.set_defaults(fn=cmd_ingest_real)
 
     i = sub.add_parser("import", help="candidates -> triage store")
     i.add_argument("--candidates", required=True)
