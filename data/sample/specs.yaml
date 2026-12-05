@@ -1,0 +1,15 @@
+scenarios:
+  - id: pedestrian_during_left_turn
+    description: A pedestrian crosses in front of the ego vehicle while it turns left.
+    require:
+      actor_category: human.pedestrian.adult
+      min_actor_speed_mps: 0.5
+      ego_maneuver: left_turn
+      ego_speed_mps: [0, 12]
+    min_actors: 1
+  - id: cyclist_close_pass
+    description: A cyclist passes within two metres of the ego vehicle.
+    require:
+      actor_category: vehicle.bicycle
+      max_distance_m: 2
+    min_actors: 1
