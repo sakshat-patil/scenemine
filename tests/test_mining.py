@@ -29,3 +29,22 @@ def test_join_and_mine(spark):
                                                "ego_maneuver": "left_turn"}})
     rows = mine_spec(joined, spec).collect()
     assert len(rows) == 1 and rows[0]["n_samples"] == 1
+
+
+def test_join_requires_canonical_schema(spark):
+    ann = spark.createDataFrame([("sc1",)], "scene_token string")
+    can = spark.createDataFrame([("d1",)], "drive_id string")
+    with pytest.raises(ValueError, match="canonical schema mismatch"):
+        join_annotations_canbus(ann, can)
+
+
+def test_join_keeps_same_category_actors_distinct(spark):
+    ann = spark.createDataFrame(
+        [("sc1", "t1", "d1", 10_000, "i1", "vehicle.car", 1.0, 5.0),
+         ("sc1", "t1", "d1", 10_000, "i2", "vehicle.car", 1.0, 6.0)],
+        "scene_token string, sample_token string, drive_id string, ts long, actor_token string, "
+        "actor_category string, actor_speed_mps double, distance_m double")
+    can = spark.createDataFrame(
+        [("d1", 0, 8.0, 0.1, None)],
+        "drive_id string, ts long, ego_speed_mps double, ego_yaw_rate double, ego_maneuver string")
+    assert join_annotations_canbus(ann, can).count() == 2

@@ -26,6 +26,12 @@ def get_spark(app: str = "scenemine", master: str = "local[*]") -> SparkSession:
 
 def join_annotations_canbus(ann: DataFrame, canbus: DataFrame) -> DataFrame:
     """Attach the nearest CAN-bus sample (<= 0.5 s earlier) to each annotated actor row."""
+    required_ann = {"scene_token", "sample_token", "drive_id", "ts", "actor_category", "actor_speed_mps", "distance_m"}
+    required_can = {"drive_id", "ts", "ego_speed_mps", "ego_yaw_rate", "ego_maneuver"}
+    missing_ann = required_ann - set(ann.columns)
+    missing_can = required_can - set(canbus.columns)
+    if missing_ann or missing_can:
+        raise ValueError(f"canonical schema mismatch: annotations missing {sorted(missing_ann)}, canbus missing {sorted(missing_can)}")
     c = canbus.select(
         F.col("drive_id"),
         F.col("ts").alias("can_ts"),
@@ -41,7 +47,8 @@ def join_annotations_canbus(ann: DataFrame, canbus: DataFrame) -> DataFrame:
     # Keep the most recent CAN sample per annotation row.
     from pyspark.sql.window import Window
 
-    w = Window.partitionBy("a.scene_token", "a.sample_token", "a.actor_category", "a.ts").orderBy(
+    actor_key = "a.actor_token" if "actor_token" in ann.columns else "a.actor_category"
+    w = Window.partitionBy("a.scene_token", "a.sample_token", actor_key, "a.ts").orderBy(
         F.col("c.can_ts").desc()
     )
     return (
@@ -53,6 +60,7 @@ def join_annotations_canbus(ann: DataFrame, canbus: DataFrame) -> DataFrame:
             F.col("a.drive_id").alias("drive_id"),
             F.col("a.ts").alias("ts"),
             F.col("a.actor_category").alias("actor_category"),
+            F.col("a.actor_token").alias("actor_token") if "actor_token" in ann.columns else F.lit(None).cast("string").alias("actor_token"),
             F.col("a.actor_speed_mps").alias("actor_speed_mps"),
             F.col("a.distance_m").alias("distance_m"),
             "ego_speed_mps",
